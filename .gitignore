@@ -1,0 +1,8 @@
+# runtime data — never commit
+telegram-data/
+telegram-state/
+config.json
+token
+*.json
+__pycache__/
+*.pyc
