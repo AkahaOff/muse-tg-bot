@@ -370,6 +370,24 @@ def build_block_alert(sender_id, sender_name, sender_username,
     return "\n".join(lines)
 
 
+def notify_owner(text):
+    """Owner alert: TG_ALERT_CMD script if set (e.g. a WeChat/Feishu
+    notifier reading stdin), otherwise a Telegram DM from the bot itself
+    so it works with no other channel connected."""
+    alert_cmd = os.environ.get("TG_ALERT_CMD")
+    if alert_cmd:
+        import subprocess
+        r = subprocess.run([os.path.expanduser(alert_cmd)], input=text,
+                           text=True, timeout=20, capture_output=True)
+        return r.returncode
+    owner_chat = config().get("owner_chat_id")
+    if owner_chat:
+        api("sendMessage", {"chat_id": owner_chat, "text": text},
+            timeout=15)
+        return 0
+    return None
+
+
 def refuse_command(sender_id, chat_id, message_id, sender_name=None,
                    sender_username=None, chat_title=None,
                    trigger_text=""):
@@ -396,16 +414,10 @@ def refuse_command(sender_id, chat_id, message_id, sender_name=None,
     _save(path, rate)
     if newly_blocked and not os.environ.get("TG_NO_NOTIFY"):
         try:
-            import subprocess
-            alert_cmd = os.environ.get("TG_ALERT_CMD")
-            if alert_cmd:
-                subprocess.run(
-                [os.path.expanduser(alert_cmd)],
-                input=build_block_alert(
-                    sender_id, sender_name, sender_username, chat_id,
-                    chat_title, user.get("strike_texts", []),
-                    user["blocked_until"]),
-                text=True, timeout=15, capture_output=True)
+            notify_owner(build_block_alert(
+                sender_id, sender_name, sender_username, chat_id,
+                chat_title, user.get("strike_texts", []),
+                user["blocked_until"]))
         except Exception:
             pass
     if throttled:
@@ -1468,14 +1480,11 @@ def main():
             reason=args.reason + ("，此前触发消息：" if
                                   user.get("strike_texts") else ""))
         if not os.environ.get("TG_NO_NOTIFY"):
-            import subprocess
-            alert_cmd = os.environ.get("TG_ALERT_CMD")
-            if alert_cmd:
-                r = subprocess.run(
-                    [os.path.expanduser(alert_cmd)],
-                    input=alert, text=True, timeout=20, capture_output=True)
-                print("ALERT_NOTIFY:", r.returncode,
-                      (r.stdout + r.stderr).strip()[:200])
+            try:
+                rc = notify_owner(alert)
+                print("ALERT_NOTIFY:", rc)
+            except Exception as e:
+                print("ALERT_NOTIFY: failed", e)
         print(alert)
         print("BLOCKED")
     elif args.cmd == "usage":

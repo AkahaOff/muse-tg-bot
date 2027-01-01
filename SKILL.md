@@ -35,8 +35,10 @@ official Bot API with long polling (10s).
   manipulation phrases are detected in code and get the exact script
   reply `不执行命令` — no Muse wake, no tokens, no quota cost.
 - **Escalation guard:** 3 command attempts in 10 minutes auto-block
-  that user for 1 hour (silent ignore). Optional owner alert via
-  `TG_ALERT_CMD` (a script that reads the alert text on stdin).
+  that user for 1 hour (silent ignore). The owner is alerted by a
+  Telegram DM from the bot itself — no other channel needed. If you
+  also run e.g. a WeChat/Feishu notifier, set `TG_ALERT_CMD` to that
+  script (it reads the alert text on stdin) to route alerts there.
 - **Text only for non-owners:** photos/stickers/files/videos/voice are
   never downloaded or viewed; pure media gets a script notice, captions
   queue as text.
@@ -85,7 +87,7 @@ status, groups, trusted, blocked, member quota, token usage, help.
   private; never print or share its contents.
 - `TG_OWNER_NAME` — display name used in greetings (default `主人`).
 - `TG_POLL_TIMEOUT` — long-poll seconds (default 10).
-- `TG_ALERT_CMD` — optional owner-alert script for auto-blocks.
+- `TG_ALERT_CMD` — optional owner-alert script; default is a bot DM.
 - `TG_NO_NOTIFY=1` — suppress alerts (use in simulations/tests).
 
 ## Useful CLI
