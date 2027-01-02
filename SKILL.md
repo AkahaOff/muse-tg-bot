@@ -5,8 +5,9 @@ description: Connect Muse to Telegram via a Bot API bridge — owner private cha
 
 # muse-tg-bot — Telegram bridge for Muse
 
-A stdlib-only Python bridge (`scripts/tg.py`) plus a hook watcher
-(`scripts/watch.sh`). Script-only polling burns no tokens; Muse wakes
+A stdlib-only Python bridge (`scripts/tg.py`), a hook watcher
+(`scripts/watch.sh`), and an optional resident poller
+(`scripts/tg-daemon.sh` + `scripts/muse-telegram-poll.service`). Script-only polling burns no tokens; Muse wakes
 only for queued messages. No server, no card, no QR login — Telegram's
 official Bot API with long polling (10s).
 
@@ -87,6 +88,26 @@ status, groups, trusted, blocked, member quota, token usage, help.
   private; never print or share its contents.
 - `TG_OWNER_NAME` — display name used in greetings (default `主人`).
 - `TG_POLL_TIMEOUT` — long-poll seconds (default 10).
+- `TG_PROXY` — proxy URL for the resident daemon if its network needs
+  one to reach api.telegram.org (host:port only, no credentials).
+
+## Resident poller (recommended)
+
+Hook-only polling can be throttled while the owner is inactive
+(observed ~28-minute gaps), delaying replies. Install the daemon as a
+systemd service for continuous polling: script commands reply
+instantly and chat messages queue immediately; hooks then only wake
+Muse on queued messages and fall back to polling themselves if the
+daemon heartbeat (`daemon-heartbeat` in the state dir) is stale >30s.
+
+```bash
+cp scripts/muse-telegram-poll.service /etc/systemd/system/
+# edit paths / TG_PROXY in the unit first if needed
+systemctl daemon-reload && systemctl enable --now muse-telegram-poll.service
+```
+
+After a VM replacement the /etc unit is gone; reinstall from the
+canonical copy. Until then hooks keep working with the old latency.
 - `TG_ALERT_CMD` — optional owner-alert script; default is a bot DM.
 - `TG_NO_NOTIFY=1` — suppress alerts (use in simulations/tests).
 

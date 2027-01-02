@@ -1,0 +1,19 @@
+[Unit]
+Description=Muse Telegram resident poller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust paths to where you installed the bridge.
+Environment=HOME=/home/hatch
+# Environment=TG_PROXY=http://hatch-egress-proxy:3128
+ExecStart=/bin/bash /home/hatch/workspace/tools/telegram-bridge/tg-daemon.sh
+WorkingDirectory=/home/hatch/workspace/tools/telegram-bridge
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

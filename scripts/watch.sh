@@ -87,6 +87,12 @@ if [ "$cnt" -eq 0 ]; then
   if [ "$DRY" = "1" ]; then
     silent "dry-run: queue empty, poll skipped"
   fi
+  # Resident daemon polls continuously; when its heartbeat is fresh the
+  # hook only checks the queue (wake path), no duplicate Telegram poll.
+  HB="$TG_STATE_DIR/daemon-heartbeat"
+  if [ -f "$HB" ] && [ $((NOW - $(stat -c %Y "$HB" 2>/dev/null || echo 0))) -lt 30 ]; then
+    silent "daemon polling, queue empty"
+  fi
   # Only one hook polls Telegram at a time (single getUpdates cursor);
   # the other stays silent and wakes on its own queue next round.
   exec 9>"$TG_STATE_DIR/poll.lock"

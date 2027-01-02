@@ -26,3 +26,12 @@ token，只有真消息才唤醒 Muse。
 
 仓库不含任何真实 token、用户 ID、群 ID 或聊天记录；运行时数据（config、
 队列、名录）都在本机数据目录，不进仓库。
+
+## 常驻轮询（推荐）
+
+只靠 hook 轮询时，主人不活跃期间轮询可能被降频（实测出现约 28 分钟断档），回复会延迟。装上常驻服务后持续长轮询：脚本指令秒回，聊天消息立刻进队列，hook 只负责唤醒 Muse；服务不在时 hook 自动切回轮询兜底。
+
+```bash
+cp scripts/muse-telegram-poll.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now muse-telegram-poll.service
+```
