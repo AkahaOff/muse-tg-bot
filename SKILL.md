@@ -1,9 +1,10 @@
 ---
 name: muse-tg-bot
+version: 1.3.0
 description: Connect Muse to Telegram via a Bot API bridge — owner private chat, group @mentions, isolated stranger chat with rate limits, sign-in quota, and script-only anti-manipulation guards. Use when the user wants a Telegram bot for Muse, group chat access, or stranger chat with token protection.
 ---
 
-# muse-tg-bot — Telegram bridge for Muse
+# muse-tg-bot — Telegram bridge for Muse (v1.3.0)
 
 A stdlib-only Python bridge (`scripts/tg.py`), a hook watcher
 (`scripts/watch.sh`), and an optional resident poller
@@ -122,3 +123,22 @@ python3 tg.py cleanup           # run 14-day stranger cleanup now
 echo "text" | python3 tg.py broadcast
 echo "text" | python3 tg.py proactive   # DM the owner
 ```
+
+
+## On-demand power (v1.3.0)
+
+`scripts/tg-power.sh on|off|status` — bot off by default, turn on when
+the owner asks, auto-off after `TG_IDLE_LIMIT` seconds (default 7200)
+with no messages, with an optional `TG_ALERT_CMD` notice. While off,
+Telegram queues messages server-side; they are retrieved at next
+power-on. Always-on setups that never call tg-power.sh are unaffected.
+
+## Self-healing (v1.3.0)
+
+The resident poller's /etc unit can vanish when the runtime layer
+refreshes. `watch.sh` checks the daemon heartbeat each run and
+reinstalls+starts the service if it is stale >30s (throttled 1/min).
+For hook-scheduler failures, add a periodic watchdog (e.g. every
+30 min) that checks hook/daemon heartbeat ages and queue counts,
+repairs the daemon, and alerts the owner if the hook heartbeat is
+stale >10 min. See CHANGELOG.md for version history.

@@ -35,6 +35,50 @@ NOW=$(date +%s)
 
 touch "$TG_STATE_DIR/heartbeat"
 
+# Self-heal resident poller: the /etc unit can vanish (runtime layer
+# refresh) while bot is ON. Reinstall+start it, throttled to 1/min.
+if [ ! -f "$TG_STATE_DIR/bot-off" ]; then
+  HB="$TG_STATE_DIR/daemon-heartbeat"
+  hb_age=$((NOW - $(stat -c %Y "$HB" 2>/dev/null || echo 0)))
+  heal_file="$TG_STATE_DIR/daemon-heal-last"
+  heal_age=$((NOW - $(stat -c %Y "$heal_file" 2>/dev/null || echo 0)))
+  if [ "$hb_age" -gt 30 ] && [ "$heal_age" -gt 60 ] && command -v systemctl >/dev/null 2>&1; then
+    touch "$heal_file"
+    cp "$BRIDGE/muse-telegram-poll.service" /etc/systemd/system/ 2>/dev/null || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable --now muse-telegram-poll.service >/dev/null 2>&1 || true
+    log "self-heal: reinstalled resident telegram poller"
+  fi
+fi
+
+# On-demand power: bot-off file = off. Auto-off after TG_IDLE_LIMIT
+# (default 7200s) with no messages, only when tg-power.sh is in use
+# (power-on-at present), so always-on setups are unaffected.
+if [ -f "$TG_STATE_DIR/bot-off" ]; then
+  silent "bot powered off (on-demand mode)"
+fi
+if [ -f "$TG_STATE_DIR/power-on-at" ]; then
+  IDLE_LIMIT=${TG_IDLE_LIMIT:-7200}
+  last_act=$(python3 - "$TG_STATE_DIR" <<'PYEOF2' 2>/dev/null || echo 0
+import json,sys,os
+state=sys.argv[1]; last=0
+try: last=max([u.get("last_seen",0) for u in json.load(open(os.path.join(state,"users.json"))).values()]+[0])
+except Exception: pass
+try: last=max(last,int(open(os.path.join(state,"power-on-at")).read().strip() or 0))
+except Exception: pass
+print(last)
+PYEOF2
+  )
+  if [ "$last_act" -gt 0 ] && [ $((NOW - last_act)) -gt $IDLE_LIMIT ]; then
+    date +%s > "$TG_STATE_DIR/bot-off"
+    systemctl disable --now muse-telegram-poll.service >/dev/null 2>&1 || true
+    if [ -n "${TG_ALERT_CMD:-}" ]; then
+      echo "Telegram bot idle ${IDLE_LIMIT}s, auto-off. Say the word to turn it back on." | "$TG_ALERT_CMD" >/dev/null 2>&1 || true
+    fi
+    silent "bot auto-off after idle limit"
+  fi
+fi
+
 queue_count() {
   [ -s "$1" ] || { echo 0; return; }
   jq -r '[.msgs[]?] | length' "$1" 2>/dev/null || echo 0

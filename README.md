@@ -1,5 +1,7 @@
 # muse-tg-bot
 
+当前版本：**v1.3.0**（更新记录见 CHANGELOG.md）
+
 把 Muse 接进 Telegram 的 skill：官方 Bot API 长轮询桥，纯脚本轮询不烧
 token，只有真消息才唤醒 Muse。
 
@@ -35,3 +37,9 @@ token，只有真消息才唤醒 Muse。
 cp scripts/muse-telegram-poll.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now muse-telegram-poll.service
 ```
+
+## v1.3.0：即开即用 + 自愈
+
+- `scripts/tg-power.sh on|off|status`：默认关机，说开再开，闲置 2 小时（`TG_IDLE_LIMIT` 可调）自动关机；关机期间消息存在 Telegram 服务器，下次开机取回
+- 常驻服务被系统清掉时，hook 检测到心跳过期会自动重装拉起
+- 建议配一个 30 分钟看门狗巡检 hook/常驻心跳，异常时通知主人
